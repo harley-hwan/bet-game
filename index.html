@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내기 hwan</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14121C">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="내기 hwan">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+ @font-face{font-family:'BetGame Sans';font-weight:400;src:url(fonts/betgame-sans-400.otf) format('opentype')}
+ @font-face{font-family:'BetGame Sans';font-weight:700;src:url(fonts/betgame-sans-700.otf) format('opentype')}
+ :root{--bg:#14121C;--fg:#F3EFFA;--dim:#A39CB5}
+ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;-webkit-text-size-adjust:100%;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+ #frame{position:fixed;inset:0;box-sizing:border-box;touch-action:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ #stage{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none}
+ #app{position:absolute;inset:0;touch-action:none}
+ #ovl{position:absolute;inset:0;pointer-events:none;z-index:2}
+ #ovl>*{pointer-events:auto}
+ .screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;padding:24px;box-sizing:border-box;text-align:center;background:var(--bg)}
+ .screen[hidden]{display:none}
+ .logo{font-size:34px;font-weight:800}.sub{color:var(--dim);font-size:15px}.ver{position:absolute;bottom:12px;font-size:11px;color:#5d566e}
+ button.big{font:inherit;font-size:17px;padding:12px 22px;border-radius:14px;border:0;background:#F5B841;color:#14121C}
+ #rotate{display:none}
+ @media (orientation:landscape) and (max-height:500px){#rotate{display:flex;z-index:20}}
+</style>
+</head>
+<body>
+<div id="frame"><div id="stage"><div id="app"></div><div id="ovl"></div></div></div>
+<div id="splash" class="screen"><div class="logo">내기 hwan</div><div class="sub" id="splash-msg">불러오는 중…</div><div class="ver" id="ver"></div></div>
+<div id="unsupported" class="screen" hidden><div class="logo">😢</div><div>이 브라우저에서는 열 수 없어요.</div>
+ <div class="sub">아이폰은 iOS 18.2 이상(권장 18.4+)의 Safari, 안드로이드는 최신 Chrome으로 열어 주세요.</div></div>
+<div id="failed" class="screen" hidden><div>불러오지 못했어요.</div><div class="sub" id="failed-why"></div>
+ <button class="big" onclick="location.reload()">다시 시도</button></div>
+<div id="rotate" class="screen"><div class="logo">📱</div><div>세로로 돌려 주세요</div></div>
+<noscript>JavaScript를 켜 주세요.</noscript>
+<script>
+// 사이트 껍데기. Kotlin(betgame.js)보다 먼저·옆에서 도는 것만: 지원 확인, 글꼴 미리 받기, 스플래시, 화면 꺼짐 방지, 서비스 워커.
+// Kotlin과의 약속은 globalThis.betgameBoot(buildId·fonts·ready·fail·setInGame)과 ?ci=1의 window.bgProbe.
+(function () {
+  'use strict';
+  var BUILD = 'L3-9402878';                       // web-stamp.py가 바꾼다 (로컬 빌드는 그대로 → 서비스 워커 안 씀)
+  var stamped = BUILD.indexOf('__') !== 0;
+  var q = new URLSearchParams(location.search);
+  function el(id) { return document.getElementById(id); }
+  function show(id) { el(id).hidden = false; } function hide(id) { el(id).hidden = true; }
+  el('ver').textContent = stamped ? BUILD : 'dev';
+  var boot = window.betgameBoot = { buildId: stamped ? BUILD : 'dev', fonts: {}, inGame: false, isReady: false };
+
+  // CI 탐침 (?ci=1): 오류를 모은다. ?report=1이면 같은 출처 __report로 보낸다 (시뮬레이터 Safari: 콘솔을 못 읽는다).
+  var p = null;
+  if (q.get('ci') === '1') {
+    p = window.bgProbe = window.bgProbe || {}; p.errors = [];
+    addEventListener('error', function (e) {
+      var t = e.target, src = t && t !== window && (t.src || t.href);
+      p.errors.push('error: ' + (e.message || src || e.type));
+    }, true);
+    addEventListener('unhandledrejection', function (e) { p.errors.push('rejection: ' + e.reason); });
+    var ce = console.error; console.error = function () { p.errors.push('console: ' + [].slice.call(arguments).join(' ')); return ce.apply(console, arguments); };
+    // 5초마다 30초까지 보낸다 (받는 쪽은 화면마다 마지막 것을 본다). Safari를 끄기 전에 하나는 닿게.
+    if (q.get('report') === '1') {
+      var tag = q.get('tag'), sent = 0;
+      var beacon = function () {
+        try { navigator.sendBeacon('__report', JSON.stringify({ tag: tag, probe: p, ready: boot.isReady, ua: navigator.userAgent })); } catch (e) {}
+      };
+      var tick = setInterval(function () { beacon(); if (++sent >= 6) clearInterval(tick); }, 5000);
+      addEventListener('pagehide', beacon);
+    }
+  }
+
+  // WasmGC (Safari 18.2+, Chrome 119+). 없으면 안내만.
+  var gc = false;
+  try { gc = typeof WebAssembly === 'object' && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,95,1,120,0])); } catch (e) {}
+  if (!gc) { hide('splash'); show('unsupported'); return; }
+
+  // 글꼴은 wasm과 나란히 받는다 (Kotlin의 WebFonts가 이 Promise를 기다린다). 키·경로는 WebFonts.files와 같다.
+  var FONTS = { sans400: 'fonts/betgame-sans-400.otf', sans500: 'fonts/betgame-sans-500.otf', sans700: 'fonts/betgame-sans-700.otf',
+                sans900: 'fonts/betgame-sans-900.otf', emoji: 'fonts/betgame-emoji.ttf', symbols: 'fonts/betgame-symbols.ttf' };
+  Object.keys(FONTS).forEach(function (k) {
+    var pr = fetch(FONTS[k]).then(function (r) { if (!r.ok) throw new Error(FONTS[k] + ' ' + r.status); return r.arrayBuffer(); });
+    pr.catch(function () {}); boot.fonts[k] = pr;
+  });
+
+  var slow = setTimeout(function () { el('splash-msg').textContent = '처음엔 조금 걸려요… (약 7MB)'; }, 6000);
+  var dead = setTimeout(function () { boot.fail('timeout'); }, 60000);
+  var failed = false, swAfterReady = false;
+  // 늦게라도 뜨면(느린 회선에서 60초를 넘긴 경우) 실패 화면을 걷고 앱을 보여 준다. 다른 실패(글꼴·스크립트) 뒤에는 ready가 오지 않는다.
+  boot.ready = function () {
+    if (boot.isReady) return;
+    boot.isReady = true; failed = false; clearTimeout(slow); clearTimeout(dead);
+    if (p) p.ready = Math.round(performance.now());
+    // 시뮬레이터 Safari: 5초 간격 보고 사이에 떠도 화면을 찍기 전에 보고가 닿게 (탐침이 첫 프레임 뒤에 채워지도록 조금 뒤에).
+    if (beacon) setTimeout(beacon, 1500);
+    hide('splash'); hide('failed');
+    if (swAfterReady) { swAfterReady = false; registerSw(); }
+    maybeApplyUpdate();
+  };
+  boot.fail = function (what) {
+    if (boot.isReady) return;
+    clearTimeout(dead); failed = what !== 'timeout';
+    if (p) p.errors.push('boot.fail: ' + what);
+    el('failed-why').textContent = String(what || ''); hide('splash'); show('failed');
+  };
+  boot.setInGame = function (b) { boot.inGame = !!b; maybeApplyUpdate(); };
+
+  // wasm 컴파일·링크 실패(구형 엔진·깨진 파일)는 60초를 기다리지 않고 바로 알린다.
+  function wasmFatal(err) {
+    return !boot.isReady && !!err && typeof WebAssembly === 'object' &&
+      ((WebAssembly.CompileError && err instanceof WebAssembly.CompileError) || (WebAssembly.LinkError && err instanceof WebAssembly.LinkError));
+  }
+  addEventListener('unhandledrejection', function (e) { if (wasmFatal(e.reason)) boot.fail('wasm: ' + e.reason.message); });
+  addEventListener('error', function (e) { if (wasmFatal(e.error)) boot.fail('wasm: ' + e.error.message); });
+
+  var s = document.createElement('script');
+  s.src = 'betgame.js' + (stamped ? '?v=' + BUILD : '');
+  s.onerror = function () { boot.fail('betgame.js'); };
+  document.head.appendChild(s);
+
+  // 핀치 확대 막기 (touch-action:none과 함께). 캔버스의 draggable 제거 (길게 누를 때 끌기 방지).
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+  (function undrag() {
+    if (failed) return;
+    var r = el('app').shadowRoot, c = r && r.querySelector('canvas');
+    if (c) { c.removeAttribute('draggable'); c.style.webkitUserDrag = 'none'; } else requestAnimationFrame(undrag);
+  })();
+
+  // 화면 꺼짐 방지 (iOS 앱의 idleTimerDisabled). 첫 탭에서 요청, 다시 보일 때마다 재요청. iOS 18.4+ 홈 화면 앱.
+  // 가려지면 브라우저가 풀어 버린다(released). 다시 보일 때 거절되면(사용자 동작 필요) 다음 탭에서 다시 건다.
+  var wl = null, wantWl = false;
+  function lock() {
+    if (!wantWl || !('wakeLock' in navigator) || document.visibilityState !== 'visible' || (wl && !wl.released)) return;
+    navigator.wakeLock.request('screen').then(function (x) { wl = x; }, function () {});
+  }
+  addEventListener('pointerup', function () { wantWl = true; lock(); }, { capture: true });
+  document.addEventListener('visibilitychange', function () { lock(); maybeApplyUpdate(); });
+
+  // 서비스 워커: 새 버전은 게임 중이 아닐 때, 앱이 가려졌거나 아직 스플래시일 때만 적용한다.
+  // 대기 중인 새 워커에 'skipWaiting'을 보내면 넘어가고(controllerchange) 페이지를 다시 읽는다.
+  // 처음 방문(컨트롤러 없음)에는 다시 읽지 않는다: 그 페이지는 끝까지 네트워크로 돈다.
+  // 크롬은 다시 열 때 옛 워커가 index.html을 주고 바로 새 워커로 넘어가기도 한다 (controllerchange 없이 옛 페이지 + 새 컨트롤러).
+  // 그래서 컨트롤러에게 버전을 물어 이 페이지와 다르면(stale) 같은 안전한 때에 한 번 다시 읽는다.
+  var pending = null, stale = false, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller), reloading = false;
+  function maybeApplyUpdate() {
+    if (boot.inGame || (document.visibilityState !== 'hidden' && boot.isReady)) return;
+    if (pending) { pending.postMessage('skipWaiting'); pending = null; }
+    else if (stale && !reloading) { reloading = true; location.reload(); }
+  }
+  function askVersion() {
+    var c = navigator.serviceWorker.controller;
+    if (!c || typeof MessageChannel !== 'function') return;
+    var ch = new MessageChannel();
+    ch.port1.onmessage = function (e) {
+      var v = String(e.data || ''), pair = BUILD + '>' + v, tried;
+      if (!v || v === BUILD) return;
+      // 같은 짝(이 페이지 > 그 워커)으로는 한 번만 다시 읽는다: 캐시가 어긋나 있어도 새로 고침이 끝없이 돌지 않게. 저장소가 없으면 안 한다.
+      try { tried = sessionStorage.getItem('betgame.stale'); sessionStorage.setItem('betgame.stale', pair); } catch (x) { return; }
+      if (tried === pair) return;
+      stale = true; maybeApplyUpdate();
+    };
+    c.postMessage('version', [ch.port2]);
+  }
+  function registerSw() {
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      function track(w) { if (!w) return;
+        function chk() { if (w.state === 'installed' && hadController) { pending = w; maybeApplyUpdate(); } }
+        chk(); w.addEventListener('statechange', chk); }
+      track(reg.waiting); track(reg.installing);
+      reg.addEventListener('updatefound', function () { track(reg.installing); });
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reg.update().catch(function () {}); });
+    }).catch(function () {});
+  }
+  if (stamped && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadController && !reloading) { reloading = true; location.reload(); } });
+    // 처음 방문(컨트롤러 없음)에는 앱이 뜬 뒤(ready)에 등록한다. 바로 등록하면 설치가 wasm·글꼴 약 7MB를 페이지의
+    // 첫 다운로드와 동시에 한 벌 더 받는다 (Safari는 같은 주소의 요청을 합치지 않는다). 뜬 뒤면 HTTP 캐시가 차 있어
+    // 설치(cache:'no-cache')는 재검증(304)만 한다. 다시 연 때(컨트롤러 있음)는 페이지가 캐시에서 뜨므로 바로 등록한다.
+    if (hadController) { registerSw(); askVersion(); } else swAfterReady = true;
+  }
+})();
+</script>
+</body>
+</html>

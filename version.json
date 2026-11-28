@@ -1,0 +1,103 @@
+{
+"build": "L3-9402878",
+"run": 0,
+"built": "2026-11-28T15:47:43Z",
+"files": {
+".nojekyll": {
+"size": 0,
+"sha256": "e3b0c44298fc1c14"
+},
+"0c7a3ff214d646587a58.wasm": {
+"size": 8642989,
+"sha256": "69afd1fba0567fc7"
+},
+"814b7247ecb6622cf427.wasm": {
+"size": 6011833,
+"sha256": "392bcdd4d1421f9b"
+},
+"betgame-pcm.worklet.js": {
+"size": 4307,
+"sha256": "4af7c6cc564b1843"
+},
+"betgame.js": {
+"size": 635418,
+"sha256": "6fe213bea65ebcf0"
+},
+"betgame.js.LICENSE.txt": {
+"size": 1298,
+"sha256": "85a703daf937b69e"
+},
+"fonts/betgame-emoji.ttf": {
+"size": 227940,
+"sha256": "d35271928421859b"
+},
+"fonts/betgame-sans-400.otf": {
+"size": 1275564,
+"sha256": "f541eaf75bf7290c"
+},
+"fonts/betgame-sans-500.otf": {
+"size": 364388,
+"sha256": "edeb152b52207321"
+},
+"fonts/betgame-sans-700.otf": {
+"size": 361200,
+"sha256": "f19bfaa207ca9878"
+},
+"fonts/betgame-sans-900.otf": {
+"size": 356872,
+"sha256": "bd3674e08fb2dae2"
+},
+"fonts/betgame-symbols.ttf": {
+"size": 2152,
+"sha256": "910bce4f56cbd1dc"
+},
+"icons/apple-touch-icon.png": {
+"size": 11229,
+"sha256": "390571feb1ade7be"
+},
+"icons/icon-192.png": {
+"size": 11880,
+"sha256": "6582f939a89428ea"
+},
+"icons/icon-512.png": {
+"size": 34030,
+"sha256": "8d3425c31ce0e71c"
+},
+"icons/icon-maskable-512.png": {
+"size": 27987,
+"sha256": "56108419ce013e7d"
+},
+"index.html": {
+"size": 12951,
+"sha256": "5d8138ab783bc9db"
+},
+"licenses/OFL-BetGameSans.txt": {
+"size": 4785,
+"sha256": "d58366419807ae67"
+},
+"licenses/OFL-NotoColorEmoji.txt": {
+"size": 4532,
+"sha256": "c245b9687a00a12e"
+},
+"licenses/OFL-NotoSansSymbols2.txt": {
+"size": 4580,
+"sha256": "7779e010c4786b30"
+},
+"licenses/index.html": {
+"size": 3851,
+"sha256": "0df98569c987f5c2"
+},
+"manifest.webmanifest": {
+"size": 597,
+"sha256": "9e858a24852af590"
+},
+"robots.txt": {
+"size": 26,
+"sha256": "331ea9090db0c9f6"
+},
+"sw.js": {
+"size": 3448,
+"sha256": "aa371b5c48966554"
+}
+}
+}
